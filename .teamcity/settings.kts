@@ -17,8 +17,9 @@ project {
     buildType(PublicDeployment)
     buildType(UpstreamMerge)
     buildType(RoslynMergeCheck)
+    buildType(TestWinArm64)
 
-    buildTypesOrder = arrayListOf(DebugBuild,ReleaseBuild,PublicBuild,PublicDeployment,UpstreamMerge,RoslynMergeCheck)
+    buildTypesOrder = arrayListOf(DebugBuild,ReleaseBuild,PublicBuild,PublicDeployment,UpstreamMerge,RoslynMergeCheck,TestWinArm64)
 
 }
 
@@ -618,6 +619,103 @@ object RoslynMergeCheck : BuildType({
             withPendingChangesOnly = false
         }
     }
+
+})
+
+object TestWinArm64 : BuildType({
+
+    name = "Standalone Tests [Windows ARM64]"
+
+    artifactRules = """+:artifacts/logs/**/*=>logs
++:artifacts/testResults/**/*=>artifacts/testResults"""
+
+    params {
+        text(
+            "Exec.Arguments", 
+            "", 
+            label ="eng-Metalama\\TestWinArm64.ps1 Arguments",
+            description = "Arguments to append to the 'Execute eng-Metalama\\TestWinArm64.ps1' build step.", allowEmpty = true)
+    }
+
+    vcs {
+        root(AbsoluteId("Metalama_Metalama20270_MetalamaCompiler"))
+     checkoutMode = CheckoutMode.ON_AGENT
+    }
+
+    steps {
+        powerShell {
+            name = "Clean NuGet cache of produced and dependency packages"
+            id = "CleanNuGetCache"
+            edition = PowerShellStep.Edition.Core
+            scriptMode = file {
+                path = "eng-Metalama/CleanUpBuildAgent.ps1"
+            }
+            noProfile = false
+            scriptArgs = " "
+        }
+        powerShell {
+            name = "Copy nuget.restored.config to nuget.config"
+            id = "CopyNuGetConfig"
+            edition = PowerShellStep.Edition.Core
+            scriptMode = script {
+                content = "Copy-Item -Path \"artifacts/packages/Release/Shipping/nuget.restored.config\" -Destination \"nuget.config\" -Force;"
+            }
+            noProfile = false
+        }
+        powerShell {
+            name = "Create eng/Versions.g.props"
+            id = "CreateVersionsFile"
+            edition = PowerShellStep.Edition.Core
+            scriptMode = script {
+                content = "New-Item -Path \"eng-Metalama/Versions.g.props\" -ItemType File -Force -Value \"<Project><Import Project=`\"../artifacts/packages/Release/Shipping/Metalama.Compiler.version.props`\" /></Project>\" | Out-Null;"
+            }
+            noProfile = false
+        }
+        powerShell {
+            name = "Execute eng-Metalama\\TestWinArm64.ps1"
+            id = "Exec"
+            edition = PowerShellStep.Edition.Core
+            scriptMode = file {
+                path = "eng-Metalama/TestWinArm64.ps1"
+            }
+            noProfile = false
+            scriptArgs = "-Configuration Release %Exec.Arguments%"
+        }
+    }
+
+    failureConditions {
+        executionTimeoutMin = 60
+    }
+
+    requirements {
+        equals("container.engine.osType", "windows")
+        matches("env.PROCESSOR_IDENTIFIER", ".*ARMv8.*")
+        moreThan("teamcity.agent.hardware.memorySizeMb", "8192")
+    }
+
+    features {
+        swabra {
+            filesCleanup = Swabra.FilesCleanup.BEFORE_BUILD
+            lockingProcesses = Swabra.LockingProcessPolicy.KILL
+            verbose = true
+        }
+        gitHubAppBuildScopedToken {
+            parameterName = "env.GITHUB_TOKEN"
+            connectionId = "%GITHUB_CONNECTION_METALAMA%"
+            targetRepositories = "Metalama.Compiler"
+        }
+    }
+
+    dependencies {
+        snapshot(ReleaseBuild) {
+                 onDependencyFailure = FailureAction.FAIL_TO_START
+        }
+
+        artifacts(ReleaseBuild) { 
+            cleanDestination = true
+            artifactRules = "+:artifacts/packages/Release/Shipping/**/*=>artifacts/packages/Release/Shipping"
+        }
+     }
 
 })
 

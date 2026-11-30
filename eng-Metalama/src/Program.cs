@@ -56,6 +56,34 @@ var product = new Product(MetalamaDependencies.MetalamaCompiler)
             // 03:00, after the nightly builds. withPendingChangesOnly must be false: the trigger for this job
             // is a release on the .NET side, which produces no commit in this repository.
             BuildTriggers = [new NightlyBuildTrigger(3, withPendingChangesOnly: false)]
+        },
+
+        // The standalone scenarios on Windows ARM64, against the package of the Release build. Only there does the
+        // desktop MSBuild load tasks\net472-arm64, which an x64 agent never touches (#196). The script, not the
+        // engineering tool, picks the MSBuild: see eng-Metalama/TestWinArm64.ps1.
+        //
+        // Plain BuildAgentRequirements rather than ContainerHostRequirements, which is what makes the step run on the
+        // host. No container engine runs a native ARM64 Windows container, so the agent has none. The requirements are
+        // those of the Windows ARM64 cells of PostSharp, which run on the same agent, bldwin11arm64-g1-01: it reports
+        // container.engine.osType=windows although it has no engine, and the full CPU description in
+        // env.PROCESSOR_IDENTIFIER, hence the .* around ARMv8. The agent belongs to the 'Azure' pool, so this project
+        // must be assigned to that pool, or the build waits for an agent that never comes.
+        //
+        // Started by hand rather than by a trigger: the agent is a cloud VM that TeamCity starts on demand, and it is
+        // the only one of its kind.
+        new PowershellAdditionalCiBuildConfiguration(
+            "TestWinArm64",
+            "Standalone Tests [Windows ARM64]",
+            "eng-Metalama\\TestWinArm64.ps1",
+            "-Configuration Release")
+        {
+            BuildSnapshotDependency = BuildConfiguration.Release,
+            BuildAgentRequirements = new BuildAgentRequirements(
+                new BuildAgentRequirement("container.engine.osType", "windows"),
+                new BuildAgentRequirement("env.PROCESSOR_IDENTIFIER", ".*ARMv8.*", RequirementComparisonType.Matches),
+                new BuildAgentRequirement("teamcity.agent.hardware.memorySizeMb", "8192", RequirementComparisonType.MoreThan)),
+            TimeoutInMinutes = 60,
+            ArtifactRules = ["+:artifacts/logs/**/*=>logs", "+:artifacts/testResults/**/*=>artifacts/testResults"]
         }
     ],
     AdditionalDirectoriesToClean = ["artifacts"],
