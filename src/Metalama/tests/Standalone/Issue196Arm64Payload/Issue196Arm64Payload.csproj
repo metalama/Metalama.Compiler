@@ -2,9 +2,14 @@
 
   <PropertyGroup>
     <!-- The target framework is irrelevant to this scenario, which only inspects the contents of the
-         Metalama.Compiler package. net8.0 is used because net10.0 makes the SDK emit NETSDK1233 under
-         Visual Studio 2022, which would be noise here. -->
-    <TargetFramework>net8.0</TargetFramework>
+         Metalama.Compiler package.
+
+         net10.0 rather than net8.0, for the reason given in Issue199CoreTargetsPath.csproj: the net10.0
+         targeting pack ships inside the SDK, whereas the net8.0 one is downloaded during restore, and
+         on the build agent restore and build resolve different SDKs, which fails with NETSDK1127. The
+         cost is an NETSDK1233 warning under Visual Studio 2022 build tools, which this scenario does
+         not forbid. -->
+    <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
 
   <ItemGroup>
