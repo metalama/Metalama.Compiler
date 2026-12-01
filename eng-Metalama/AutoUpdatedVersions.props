@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <MetalamaCompilerReleaseVersion>2027.0.6-preview</MetalamaCompilerReleaseVersion>
-    <MetalamaCompilerReleaseMainVersion>2027.0.6</MetalamaCompilerReleaseMainVersion>
+    <MetalamaCompilerReleaseVersion>2027.0.7-preview</MetalamaCompilerReleaseVersion>
+    <MetalamaCompilerReleaseMainVersion>2027.0.7</MetalamaCompilerReleaseMainVersion>
   </PropertyGroup>
 </Project>
