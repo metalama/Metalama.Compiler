@@ -572,7 +572,15 @@ namespace Microsoft.CodeAnalysis.BuildTasks
 
                 var pipeName = !string.IsNullOrEmpty(SharedCompilationId)
                     ? SharedCompilationId
-                    : BuildServerConnection.GetPipeName(clientDirectory);
+                    // <Metalama> Include the runtime of the server in the pipe name (#239). The server runs on the runtime
+                    // of the SDK that started it, and cannot load the analyzers of an SDK whose runtime is newer. Without the
+                    // runtime in the name, a build with a .NET 11 SDK would reuse a server that a build with a .NET 10 SDK
+                    // started from the same package directory.
+                    : BuildServerConnection.GetPipeName(
+                        RuntimeHostInfo.GetToolFrameworkVersion(RuntimeHostInfo.GetDotNetHostPath(TaskEnvironment.BuildEnvironment)) is { } frameworkVersion
+                            ? $"{clientDirectory}|{frameworkVersion}"
+                            : clientDirectory);
+                    // </Metalama>
 
                 var responseTask = BuildServerConnection.RunServerBuildRequestAsync(
                     buildRequest,

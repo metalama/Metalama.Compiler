@@ -127,7 +127,8 @@ namespace Microsoft.CodeAnalysis.BuildTasks
 
             if (UsingBuiltinTool && !UseAppHost)
             {
-                commandLineArguments = RuntimeHostInfo.GetDotNetExecCommandLine(PathToBuiltInTool, commandLineArguments);
+                // <Metalama /> Pass the dotnet host path, to pin the runtime of the compiler (#239).
+                commandLineArguments = RuntimeHostInfo.GetDotNetExecCommandLine(PathToBuiltInTool, commandLineArguments, RuntimeHostInfo.GetDotNetHostPath(TaskEnvironment.BuildEnvironment));
             }
 
             return commandLineArguments;

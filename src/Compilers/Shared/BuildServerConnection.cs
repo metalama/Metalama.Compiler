@@ -466,8 +466,11 @@ namespace Microsoft.CodeAnalysis.CommandLine
 #pragma warning restore RS0030
             {
                 // Fallback to not use the apphost if it is not present (can happen in compiler toolset scenarios for example).
-                commandLineArgs = RuntimeHostInfo.GetDotNetExecCommandLine(Path.ChangeExtension(processFilePath, ".dll"), commandLineArgs);
-                processFilePath = RuntimeHostInfo.GetDotNetHostPath(buildEnvironment);
+                // <Metalama> Pass the dotnet host path, to pin the runtime of the server (#239).
+                var dotNetHostPath = RuntimeHostInfo.GetDotNetHostPath(buildEnvironment);
+                commandLineArgs = RuntimeHostInfo.GetDotNetExecCommandLine(Path.ChangeExtension(processFilePath, ".dll"), commandLineArgs, dotNetHostPath);
+                processFilePath = dotNetHostPath;
+                // </Metalama>
             }
 
             return (processFilePath, commandLineArgs);

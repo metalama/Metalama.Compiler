@@ -81,7 +81,8 @@ namespace Microsoft.CodeAnalysis.CompilerServer.UnitTests
                 var arguments = $"-pipename:{ServerUtil.GetPipeName()} -timeout:1{additionalArguments}";
                 if (BuildServerConnection.IsBuiltinToolRunningOnCoreClr)
                 {
-                    arguments = RuntimeHostInfo.GetDotNetExecCommandLine(filePath, arguments);
+                    // <Metalama /> GetDotNetExecCommandLine takes the dotnet host path (#239).
+                    arguments = RuntimeHostInfo.GetDotNetExecCommandLine(filePath, arguments, RuntimeHostInfo.GetDotNetHostPath(StandardBuildEnvironment.Instance));
                     filePath = RuntimeHostInfo.GetDotNetHostPath(StandardBuildEnvironment.Instance);
                 }
 

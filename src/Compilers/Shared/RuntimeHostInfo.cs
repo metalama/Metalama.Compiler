@@ -101,7 +101,73 @@ namespace Microsoft.CodeAnalysis
             return DotNetHostExecutableName;
         }
 
-        internal static string GetDotNetExecCommandLine(string toolFilePath, string commandLineArguments) =>
-            $@"exec ""{toolFilePath}"" {commandLineArguments}";
+        // <Metalama> The dotnet host path is a new parameter, required to pin the runtime of the tool (#239).
+        internal static string GetDotNetExecCommandLine(string toolFilePath, string commandLineArguments, string dotNetHostPath) =>
+            GetToolFrameworkVersion(dotNetHostPath) is { } frameworkVersion
+                ? $@"exec --fx-version {frameworkVersion} ""{toolFilePath}"" {commandLineArguments}"
+                : $@"exec ""{toolFilePath}"" {commandLineArguments}";
+
+        /// <summary>
+        /// Gets the version of <c>Microsoft.NETCore.App</c> on which <c>dotnet exec</c> must start the compiler, or
+        /// <see langword="null"/> to let the host apply the roll-forward policy of the runtimeconfig.json file of the
+        /// compiler.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// https://github.com/metalama/Metalama.Compiler/issues/239. The .NET SDK starts its own compiler on the runtime of
+        /// the SDK, because the compiler of the SDK targets that runtime. The compiler of Metalama.Compiler targets net10.0
+        /// with <c>rollForward: Major</c>, so the host starts it on the lowest installed runtime whose major version is 10
+        /// or higher. The analyzers and source generators of an SDK can reference the assemblies of the runtime of that SDK.
+        /// For example, the source-built .NET 11 SDK of Ubuntu references <c>System.Collections.Immutable</c> 11.0.0.0.
+        /// When a .NET 10 runtime is installed beside that SDK, the compiler runs on .NET 10, and every analyzer of the SDK
+        /// fails to load with CS8032.
+        /// </para>
+        /// <para>
+        /// MSBuild runs on the runtime of the SDK that drives the build, so this method returns the version of the
+        /// runtime of the current process. It returns <see langword="null"/> when that runtime is older than the
+        /// target framework of the compiler, or when it is not installed under the root of the dotnet host that starts
+        /// the compiler. On .NET Framework, which is the case of the framework-to-core bridge task, it always returns
+        /// <see langword="null"/>.
+        /// </para>
+        /// </remarks>
+        internal static string? GetToolFrameworkVersion(string dotNetHostPath)
+        {
+#if NET
+            // The compiler targets net10.0, and dotnet exec cannot start it on an older runtime.
+            if (Environment.Version.Major < 10)
+            {
+                return null;
+            }
+
+            if (GetToolDotNetRoot(dotNetHostPath, logger: null) is not { } dotNetRoot)
+            {
+                return null;
+            }
+
+            var frameworkDirectory = Path.Combine(dotNetRoot, "shared", "Microsoft.NETCore.App");
+
+            // The name of the directory of the current runtime includes any prerelease suffix, which Environment.Version
+            // does not. The directory is unknown when the host is single-file or native AOT, so Environment.Version is
+            // the fallback.
+#pragma warning disable IL3000 // An empty Assembly.Location is handled by the fallback.
+            var runtimeDirectory = Path.GetDirectoryName(typeof(object).Assembly.Location);
+#pragma warning restore IL3000
+
+            string?[] candidates = [Path.GetFileName(runtimeDirectory), Environment.Version.ToString(3)];
+
+            foreach (var candidate in candidates)
+            {
+#pragma warning disable RS0030 // GetToolDotNetRoot returns a fully qualified path.
+                if (!string.IsNullOrEmpty(candidate) && Directory.Exists(Path.Combine(frameworkDirectory, candidate)))
+#pragma warning restore RS0030
+                {
+                    return candidate;
+                }
+            }
+#endif
+
+            return null;
+        }
+        // </Metalama>
     }
 }
