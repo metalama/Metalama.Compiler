@@ -3,13 +3,21 @@ set -o pipefail
 cd /app
 
 dotnet --info
-echo '--- installed runtimes ---'
-ls /usr/lib/dotnet/shared/Microsoft.NETCore.App
+RUNTIMES_DIR=/usr/lib/dotnet/shared/Microsoft.NETCore.App
+if [ ! -d "$RUNTIMES_DIR" ]; then
+    echo "FAIL: $RUNTIMES_DIR does not exist"
+    exit 1
+fi
 
-if ! ls /usr/lib/dotnet/shared/Microsoft.NETCore.App | grep -q '^10\.'; then
+# The scenario needs a .NET 10 runtime beside the .NET 11 SDK.
+shopt -s nullglob
+RUNTIMES_10=( "$RUNTIMES_DIR"/10.*/ )
+shopt -u nullglob
+if [ ${#RUNTIMES_10[@]} -eq 0 ]; then
     echo 'FAIL: the image has no .NET 10 runtime, so it does not reproduce #239'
     exit 1
 fi
+echo "--- .NET 10 runtimes: ${RUNTIMES_10[*]} ---"
 
 echo '--- restore ---'
 dotnet restore Issue239.csproj || exit $?
