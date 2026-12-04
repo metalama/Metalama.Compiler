@@ -531,8 +531,9 @@ namespace Microsoft.CodeAnalysis.BuildTasks.UnitTests
             else
             {
                 AssertEx.Equal(RuntimeHostInfo.GetDotNetHostPath(taskEnvironment.BuildEnvironment), csc.GeneratePathToTool());
-                // <Metalama /> GetDotNetExecCommandLine takes the dotnet host path (#239).
+                // <Metalama> GetDotNetExecCommandLine takes the dotnet host path (#239).
                 AssertEx.Equal(RuntimeHostInfo.GetDotNetExecCommandLine(csc.PathToBuiltInTool, "", RuntimeHostInfo.GetDotNetHostPath(taskEnvironment.BuildEnvironment)), csc.GenerateCommandLineContents());
+                // </Metalama>
             }
         }
 
